@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wobbly Life: Island Presents Locator & Cash Tracker</title>
+<style>
+  :root {
+    --bg: #15171e;
+    --panel: #1f222c;
+    --border: #363a48;
+    --text: #e8e9ee;
+    --muted: #949aad;
+    --accent: #4c8c6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+  }
+  main {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    margin: 0 0 4px;
+  }
+  p.sub {
+    color: var(--muted);
+    margin: 0 0 24px;
+    font-size: 0.9rem;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  input[type="text"], select {
+    padding: 10px;
+    font-size: 1rem;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    width: 100%;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 4px;
+  }
+  .controls > div {
+    flex: 1 1 220px;
+  }
+  .progress {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    font-size: 0.95rem;
+  }
+  .progress strong {
+    color: var(--accent);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+    margin-top: 16px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  th.active {
+    color: var(--text);
+  }
+  th .arrow {
+    font-size: 0.75em;
+    margin-left: 4px;
+  }
+  td.num, th.num {
+    text-align: right;
+    white-space: nowrap;
+  }
+  td.found-cell {
+    text-align: center;
+  }
+  tr.found td {
+    opacity: 0.45;
+  }
+  tr.found td.area, tr.found td.loc {
+    text-decoration: line-through;
+  }
+  .empty {
+    color: var(--muted);
+    font-size: 0.9rem;
+    padding: 12px 0;
+  }
+  footer {
+    color: var(--muted);
+    font-size: 0.78rem;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    margin-top: 32px;
+  }
+  footer p { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wobbly Life: Island Presents Locator & Cash Tracker</h1>
+  <p class="sub">Filter by island or reward type, search the location text, tick what you have found, and track remaining cash from the presents still out there.</p>
+
+  <div class="panel">
+    <div class="progress">
+      <div>Found: <strong id="found-count">0</strong> / <span id="total-count">0</span></div>
+      <div>Cash still unfound: <strong id="cash-remaining">$0</strong></div>
+      <div><button type="button" id="reset-btn">Reset found</button></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="controls">
+      <div>
+        <label for="area-filter">Island / area</label>
+        <select id="area-filter">
+          <option value="">All areas</option>
+        </select>
+      </div>
+      <div>
+        <label for="reward-filter">Reward type</label>
+        <select id="reward-filter">
+          <option value="">All rewards</option>
+          <option value="cash">Cash only</option>
+          <option value="noncash">Non-cash only (vehicle/clothing/etc)</option>
+        </select>
+      </div>
+      <div>
+        <label for="text-filter">Search location / requirement</label>
+        <input type="text" id="text-filter" placeholder="e.g. sewer, bridge, kitchen">
+      </div>
+    </div>
+    <table id="present-table">
+      <thead>
+        <tr>
+          <th class="num" data-key="number">#<span class="arrow"></span></th>
+          <th data-key="area">Area<span class="arrow"></span></th>
+          <th class="num" data-key="reward_cash">Reward<span class="arrow"></span></th>
+          <th data-key="what_you_need">What You Need</th>
+          <th data-key="exact_location">Exact Location</th>
+          <th>Found</th>
+        </tr>
+      </thead>
+      <tbody id="present-tbody"></tbody>
+    </table>
+    <div id="empty-msg" class="empty" style="display:none;">No presents match this filter.</div>
+  </div>
+
+  <footer id="disclosure">
+    <p>Data source: bloxodes.com, "Wobbly Island Presents" wiki page (https://bloxodes.com/wiki/wobbly-life/wobbly-island-presents). Fetched 2026-11-29, page last updated 2026-11-06.</p>
+    <p>120 presents parsed across 11 areas. Single source; verify in game. A small number of presents (58, 60, 112-119) have no Reward listed on the source page -- shown here as "--". "Found" is stored only in this browser's local storage; nothing is sent over the network.</p>
+  </footer>
+</main>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  var STORAGE_KEY = "wobbly-island-presents-found";
+  var tbody = document.getElementById("present-tbody");
+  var emptyMsg = document.getElementById("empty-msg");
+  var areaFilter = document.getElementById("area-filter");
+  var rewardFilter = document.getElementById("reward-filter");
+  var textFilter = document.getElementById("text-filter");
+  var headers = document.querySelectorAll("#present-table th[data-key]");
+  var foundCountEl = document.getElementById("found-count");
+  var totalCountEl = document.getElementById("total-count");
+  var cashRemainingEl = document.getElementById("cash-remaining");
+  var resetBtn = document.getElementById("reset-btn");
+
+  var sortKey = "number";
+  var sortDir = 1;
+
+  var found = {};
+  try {
+    found = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+  } catch (e) {
+    found = {};
+  }
+
+  function saveFound() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(found));
+    } catch (e) {
+      // localStorage unavailable; found state will not persist.
+    }
+  }
+
+  var areas = [];
+  PRESENTS.forEach(function (p) {
+    if (areas.indexOf(p.area) === -1) areas.push(p.area);
+  });
+  areas.forEach(function (a) {
+    var opt = document.createElement("option");
+    opt.value = a;
+    opt.textContent = a;
+    areaFilter.appendChild(opt);
+  });
+
+  totalCountEl.textContent = PRESENTS.length;
+
+  function currentRows() {
+    var area = areaFilter.value;
+    var rewardType = rewardFilter.value;
+    var text = textFilter.value.trim().toLowerCase();
+    var rows = PRESENTS.filter(function (p) {
+      var areaOk = area === "" || p.area === area;
+      var rewardOk = true;
+      if (rewardType === "cash") rewardOk = p.reward_cash !== null;
+      if (rewardType === "noncash") rewardOk = p.reward_cash === null && !!p.reward;
+      var textOk = text.length === 0 ||
+        (p.exact_location && p.exact_location.toLowerCase().indexOf(text) !== -1) ||
+        (p.what_you_need && p.what_you_need.toLowerCase().indexOf(text) !== -1);
+      return areaOk && rewardOk && textOk;
+    });
+    rows = rows.slice();
+    rows.sort(function (a, b) {
+      var av = a[sortKey];
+      var bv = b[sortKey];
+      if (av === null || av === undefined) av = sortDir === 1 ? Infinity : -Infinity;
+      if (bv === null || bv === undefined) bv = sortDir === 1 ? Infinity : -Infinity;
+      if (typeof av === "string") {
+        return sortDir * av.localeCompare(bv);
+      }
+      return sortDir * (av - bv);
+    });
+    return rows;
+  }
+
+  function updateSummary() {
+    var foundCount = 0;
+    var cashRemaining = 0;
+    PRESENTS.forEach(function (p) {
+      if (found[p.number]) {
+        foundCount++;
+      } else if (p.reward_cash !== null) {
+        cashRemaining += p.reward_cash;
+      }
+    });
+    foundCountEl.textContent = foundCount;
+    cashRemainingEl.textContent = "$" + cashRemaining;
+  }
+
+  function render() {
+    var rows = currentRows();
+    tbody.innerHTML = "";
+    if (rows.length === 0) {
+      emptyMsg.style.display = "block";
+    } else {
+      emptyMsg.style.display = "none";
+    }
+
+    rows.forEach(function (p) {
+      var tr = document.createElement("tr");
+      if (found[p.number]) tr.className = "found";
+
+      var tdNum = document.createElement("td");
+      tdNum.className = "num";
+      tdNum.textContent = "#" + p.number;
+      tr.appendChild(tdNum);
+
+      var tdArea = document.createElement("td");
+      tdArea.className = "area";
+      tdArea.textContent = p.area;
+      tr.appendChild(tdArea);
+
+      var tdReward = document.createElement("td");
+      tdReward.className = "num";
+      tdReward.textContent = p.reward ? p.reward : "--";
+      tr.appendChild(tdReward);
+
+      var tdNeed = document.createElement("td");
+      tdNeed.textContent = p.what_you_need ? p.what_you_need : "--";
+      tr.appendChild(tdNeed);
+
+      var tdLoc = document.createElement("td");
+      tdLoc.className = "loc";
+      tdLoc.textContent = p.exact_location ? p.exact_location : "--";
+      tr.appendChild(tdLoc);
+
+      var tdFound = document.createElement("td");
+      tdFound.className = "found-cell";
+      var checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = !!found[p.number];
+      checkbox.addEventListener("change", function () {
+        if (checkbox.checked) {
+          found[p.number] = true;
+        } else {
+          delete found[p.number];
+        }
+        saveFound();
+        render();
+        updateSummary();
+      });
+      tdFound.appendChild(checkbox);
+      tr.appendChild(tdFound);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  headers.forEach(function (th) {
+    th.addEventListener("click", function () {
+      var key = th.getAttribute("data-key");
+      if (sortKey === key) {
+        sortDir = -sortDir;
+      } else {
+        sortKey = key;
+        sortDir = key === "area" || key === "what_you_need" || key === "exact_location" ? 1 : -1;
+      }
+      headers.forEach(function (h) {
+        h.classList.remove("active");
+        var arrow = h.querySelector(".arrow");
+        if (arrow) arrow.textContent = "";
+      });
+      th.classList.add("active");
+      var arrow = th.querySelector(".arrow");
+      if (arrow) arrow.textContent = sortDir === 1 ? "↑" : "↓";
+      render();
+    });
+  });
+
+  areaFilter.addEventListener("change", render);
+  rewardFilter.addEventListener("change", render);
+  textFilter.addEventListener("input", render);
+
+  resetBtn.addEventListener("click", function () {
+    found = {};
+    saveFound();
+    render();
+    updateSummary();
+  });
+
+  render();
+  updateSummary();
+})();
+</script>
+</body>
+</html>
